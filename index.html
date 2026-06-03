@@ -1,0 +1,156 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=yes">
+    <title>تحميل مباشر - فيديوهات وصور (بدون مواقع خارجية)</title>
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body {
+            background: linear-gradient(145deg, #0f172a, #0a0f1a);
+            font-family: 'Segoe UI', 'Cairo', sans-serif;
+            min-height: 100vh;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            padding: 20px;
+        }
+        .container {
+            max-width: 900px;
+            width: 100%;
+            background: rgba(0,0,0,0.65);
+            backdrop-filter: blur(12px);
+            border-radius: 48px;
+            padding: 30px;
+            border: 1px solid #ffcc88;
+        }
+        h1 { text-align: center; color: #ffdd99; margin-bottom: 8px; }
+        .sub { text-align: center; color: #aaccee; margin-bottom: 25px; }
+        .platform-buttons {
+            display: flex; flex-wrap: wrap; gap: 12px; justify-content: center; margin-bottom: 25px;
+        }
+        .platform-btn {
+            background: #2a3a4a; border: none; padding: 8px 18px; border-radius: 40px;
+            color: white; cursor: pointer; transition: 0.2s;
+        }
+        .platform-btn:hover { background: #e94560; }
+        .input-group {
+            display: flex; flex-wrap: wrap; gap: 12px; margin-bottom: 20px;
+        }
+        input {
+            flex: 1; padding: 14px 20px; border-radius: 60px; border: none;
+            background: #1e2e3a; color: #ffefb9; font-size: 1rem;
+        }
+        button {
+            background: #e94560; border: none; padding: 14px 30px; border-radius: 60px;
+            color: white; font-weight: bold; cursor: pointer;
+        }
+        .status {
+            text-align: center; padding: 15px; margin-top: 15px;
+            border-radius: 40px; background: #00000066; color: #88ffaa;
+            display: none;
+        }
+        .error { color: #ffaaaa; background: #9e2a2a33; }
+        footer {
+            text-align: center; font-size: 0.7rem; color: #7e9ab5; margin-top: 25px;
+        }
+        @media (max-width: 600px) {
+            .container { padding: 20px; }
+            .platform-btn { padding: 5px 12px; font-size: 0.8rem; }
+        }
+    </style>
+</head>
+<body>
+<div class="container">
+    <h1>📥 تحميل مباشر (بدون مواقع خارجية)</h1>
+    <div class="sub">يوتيوب، تيك توك، انستقرام، فيسبوك</div>
+
+    <div class="platform-buttons">
+        <button class="platform-btn" data-platform="youtube">▶️ يوتيوب</button>
+        <button class="platform-btn" data-platform="tiktok">🎵 تيك توك</button>
+        <button class="platform-btn" data-platform="instagram">📸 انستقرام</button>
+        <button class="platform-btn" data-platform="facebook">📘 فيسبوك</button>
+    </div>
+
+    <div class="input-group">
+        <input type="text" id="urlInput" placeholder="الصق رابط الفيديو أو الصورة...">
+        <button id="downloadBtn">🚀 تحميل مباشر</button>
+    </div>
+
+    <div id="status" class="status"></div>
+    <footer>⚡ يعمل هذا الموقع على تحميل الفيديو مباشرة من الخادم (بدون إعلانات أو تحويل).</footer>
+</div>
+
+<script>
+    const urlInput = document.getElementById('urlInput');
+    const downloadBtn = document.getElementById('downloadBtn');
+    const statusDiv = document.getElementById('status');
+    let currentPlatform = 'youtube';
+
+    document.querySelectorAll('.platform-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+            currentPlatform = btn.getAttribute('data-platform');
+            document.querySelectorAll('.platform-btn').forEach(b => b.style.background = '#2a3a4a');
+            btn.style.background = '#e94560';
+            let example = '';
+            if (currentPlatform === 'youtube') example = 'https://youtu.be/example';
+            else if (currentPlatform === 'tiktok') example = 'https://www.tiktok.com/@user/video/123';
+            else if (currentPlatform === 'instagram') example = 'https://www.instagram.com/p/Cxample/';
+            else if (currentPlatform === 'facebook') example = 'https://fb.watch/example/';
+            urlInput.placeholder = `الصق رابط ${btn.innerText} هنا... (مثال: ${example})`;
+        });
+    });
+
+    async function download() {
+        const url = urlInput.value.trim();
+        if (!url) {
+            showStatus('الرجاء إدخال رابط', true);
+            return;
+        }
+        showStatus('⏳ جاري تجهيز التحميل... قد يستغرق بضع ثوانٍ', false);
+        downloadBtn.disabled = true;
+        try {
+            const response = await fetch('/api/download', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ url, platform: currentPlatform })
+            });
+            if (!response.ok) {
+                const error = await response.json();
+                throw new Error(error.error || 'فشل التحميل');
+            }
+            // تحويل الاستجابة إلى blob وتحميل الملف
+            const blob = await response.blob();
+            const contentDisposition = response.headers.get('Content-Disposition');
+            let filename = 'download.mp4';
+            if (contentDisposition && contentDisposition.includes('filename=')) {
+                filename = contentDisposition.split('filename=')[1].replace(/["']/g, '');
+            }
+            const link = document.createElement('a');
+            link.href = URL.createObjectURL(blob);
+            link.download = filename;
+            link.click();
+            URL.revokeObjectURL(link.href);
+            showStatus('✅ تم التحميل بنجاح!', false);
+        } catch (err) {
+            showStatus(`❌ خطأ: ${err.message}`, true);
+        } finally {
+            downloadBtn.disabled = false;
+        }
+    }
+
+    function showStatus(msg, isError) {
+        statusDiv.textContent = msg;
+        statusDiv.style.display = 'block';
+        if (isError) statusDiv.classList.add('error');
+        else statusDiv.classList.remove('error');
+        setTimeout(() => {
+            if (statusDiv.textContent === msg) statusDiv.style.display = 'none';
+        }, 5000);
+    }
+
+    downloadBtn.addEventListener('click', download);
+    urlInput.addEventListener('keypress', (e) => { if (e.key === 'Enter') download(); });
+</script>
+</body>
+</html>
